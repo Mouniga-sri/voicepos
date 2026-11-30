@@ -1,0 +1,6 @@
+services:
+  voicepos:
+    build: .
+    ports:
+      - "3000:4310"   # open http://localhost:3000
+    restart: unless-stopped

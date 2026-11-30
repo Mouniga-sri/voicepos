@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoicePOS</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23f97316'/><g transform='translate(8 8) scale(2)' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><rect x='9' y='2.5' width='6' height='11.5' rx='3' fill='white' stroke='none'/><path d='M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7'/></g></svg>">
+  <script>{ const t = new URLSearchParams(location.search).get('theme'); if (t === 'light' || t === 'dark') localStorage.setItem('voicepos.theme', t);
+    document.documentElement.dataset.theme = localStorage.getItem('voicepos.theme') || 'light'; }</script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- Header -->
+  <header class="header">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">
+        <svg class="ico" viewBox="0 0 24 24"><rect class="fill" x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7"/></svg>
+      </span>
+      <div>
+        <h1>VoicePOS</h1>
+        <p id="restaurant-name"></p>
+      </div>
+    </div>
+    <div class="settings">
+      <label class="setting">
+        <span>Speech input</span>
+        <select id="stt-mode">
+          <option value="wispr">Wispr Flow</option>
+          <option value="browser">Browser mic</option>
+        </select>
+      </label>
+      <label class="setting" id="lang-setting" hidden>
+        <span>Language</span>
+        <select id="stt-lang">
+          <option value="en-IN">English</option>
+          <option value="ta-IN">Tamil</option>
+          <option value="kn-IN">Kannada</option>
+          <option value="hi-IN">Hindi</option>
+        </select>
+      </label>
+      <label class="switch">
+        <input type="checkbox" id="speak-toggle">
+        <span class="track"><span class="thumb"></span></span>
+        Voice reply
+      </label>
+      <button type="button" id="theme-toggle" class="theme-btn" aria-label="Switch theme">
+        <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        <span id="theme-label">Dark</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Voice bar -->
+  <section class="voice card" aria-label="Voice">
+    <div class="mic-col">
+      <button id="mic" class="mic" aria-pressed="false" aria-label="Tap to speak">
+        <span class="mic-face"><svg class="ico" viewBox="0 0 24 24"><rect class="fill" x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7"/></svg></span>
+      </button>
+      <span id="mic-label" class="mic-label">Tap to speak</span>
+    </div>
+
+    <div class="voice-main">
+      <form id="heard-form" class="heard" autocomplete="off">
+        <label for="heard-input">You said</label>
+        <div class="heard-field">
+          <input id="heard-input" spellcheck="false" placeholder="Hold fn and speak with Wispr Flow, or type the order">
+          <button type="button" id="heard-clear" class="heard-clear" aria-label="Clear text" title="Clear" hidden>×</button>
+        </div>
+        <button type="submit" class="btn btn-primary">Send</button>
+      </form>
+
+      <div id="reply" class="reply info">
+        <span class="reply-icon" aria-hidden="true"></span>
+        <p id="reply-text"></p>
+      </div>
+
+      <div id="choices" class="choices" hidden></div>
+    </div>
+  </section>
+
+  <!-- Menu + Order -->
+  <main class="main">
+    <section class="menu card" aria-label="Menu">
+      <div class="card-head">
+        <h2>Menu</h2>
+        <input id="menu-search" class="search" type="search" placeholder="Search item" autocomplete="off">
+      </div>
+      <div id="categories" class="tabs" role="tablist"></div>
+      <div id="menu-grid" class="menu-grid"></div>
+    </section>
+
+    <section class="order card" aria-label="Order">
+      <!-- Order -->
+      <div id="order-view" class="order-view">
+        <div class="card-head">
+          <h2>Order</h2>
+          <span id="order-count" class="count">0 items</span>
+        </div>
+        <div id="empty" class="empty">
+          <p>No items yet</p>
+          <span>Speak the order or tap items on the menu</span>
+        </div>
+        <ul id="lines" class="lines"></ul>
+        <div id="summary" class="summary" hidden>
+          <div class="row"><span>Items</span><span id="s-items"></span></div>
+          <div class="row" id="s-parcel-row" hidden><span>Parcel charges</span><span id="s-parcel"></span></div>
+          <div class="row"><span>Subtotal</span><span id="s-sub"></span></div>
+          <div class="row"><span>GST (<span id="s-rate"></span>)</span><span id="s-gst"></span></div>
+          <div class="row total"><span>Total</span><span id="s-total"></span></div>
+          <button type="button" id="bill" class="btn btn-primary btn-big">Generate bill</button>
+          <div class="row actions">
+            <button type="button" id="undo" class="btn btn-plain">Undo</button>
+            <button type="button" id="cancel-order" class="btn btn-plain danger">Cancel order</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bill -->
+      <div id="bill-view" class="bill-view" hidden>
+        <div class="card-head">
+          <h2>Bill</h2>
+          <span class="count paid">Generated</span>
+        </div>
+        <div id="receipt" class="receipt"></div>
+        <div class="bill-actions">
+          <button type="button" id="print" class="btn btn-outline">Print</button>
+          <button type="button" id="cancel-bill" class="btn btn-outline danger">Cancel bill</button>
+        </div>
+        <button type="button" id="next-order" class="btn btn-primary btn-big">Next order</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
