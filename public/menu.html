@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Menu · New Bill</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script>{ const t = new URLSearchParams(location.search).get('theme'); if (t === 'light' || t === 'dark') localStorage.setItem('voicepos.theme', t);
+    document.documentElement.dataset.theme = localStorage.getItem('voicepos.theme') || 'light'; }</script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/menu.css">
+</head>
+<body class="page-menu">
+  <header class="header">
+    <div class="brand">
+      <img class="logo-img" src="/icons/icon-192.png" alt="" width="46" height="46">
+      <div><h1>Menu</h1><p id="restaurant-name"></p></div>
+    </div>
+    <div class="settings">
+      <button type="button" id="theme-toggle" class="theme-btn" aria-label="Switch theme">
+        <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        <span id="theme-label">Dark</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="simple">
+    <!-- Change the menu by voice -->
+    <form id="voice-form" class="card vbar" autocomplete="off">
+      <button type="button" id="vmic" class="vmic" aria-label="Speak a change"><svg viewBox="0 0 24 24"><rect class="fill" x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7"/></svg></button>
+      <div class="vmain">
+        <input id="vtext" placeholder="Say a change — “add pongal 50”, “idli price 25”, “remove samosa”" maxlength="300">
+        <div id="vout" class="vout" aria-live="polite"></div>
+      </div>
+      <button type="submit" class="btn btn-primary">Change</button>
+    </form>
+
+    <section class="card list-card" aria-label="Menu">
+      <div class="list-head">
+        <div class="tabs" id="tabs" role="tablist"></div>
+        <input id="search" class="search" type="search" placeholder="Search dish">
+      </div>
+
+      <form id="add-form" class="add-row" autocomplete="off">
+        <input name="name" placeholder="New dish name" maxlength="60" required>
+        <label class="price-in"><span>₹</span><input name="price" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Price" required></label>
+        <button type="submit" class="btn btn-outline">+ Add</button>
+      </form>
+
+      <div id="list" class="list"></div>
+      <p id="no-match" class="no-match" hidden>No dishes match.</p>
+    </section>
+  </main>
+
+  <!-- More options for one dish -->
+  <input type="file" id="img-file" accept="image/*" hidden>
+  <dialog id="dlg" class="dlg" aria-labelledby="dlg-title">
+    <form id="item-form" method="dialog" autocomplete="off" novalidate>
+      <div class="dlg-head">
+        <h2 id="dlg-title">Dish</h2>
+        <button type="button" class="x" id="dlg-close" aria-label="Close">×</button>
+      </div>
+      <div class="dlg-body">
+        <div class="photo-row" id="photo-row">
+          <button type="button" class="img-btn big" id="photo-pick" aria-label="Add photo"></button>
+          <div class="photo-acts">
+            <b>Photo</b>
+            <span><button type="button" class="btn btn-plain" id="photo-change">Add photo</button>
+            <button type="button" class="btn btn-plain danger" id="photo-remove" hidden>Remove</button></span>
+          </div>
+        </div>
+        <label class="field"><span>Name</span><input name="name" required maxlength="60"></label>
+        <div class="two">
+          <label class="field"><span>Price (₹)</span><input name="price" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+          <label class="field"><span>Category</span><input name="category" list="cats" required maxlength="30"></label>
+        </div>
+        <div class="two">
+          <div class="field">
+            <span>Type</span>
+            <div class="seg" role="radiogroup">
+              <label><input type="radio" name="veg" value="1" checked><span><i class="veg"></i>Veg</span></label>
+              <label><input type="radio" name="veg" value="0"><span><i class="veg nv"></i>Non-veg</span></label>
+            </div>
+          </div>
+          <label class="field"><span>Parcel charge (₹)</span><input name="parcelCharge" type="number" min="0" step="0.01" inputmode="decimal" id="parcel-input"></label>
+        </div>
+        <p id="dlg-msg" class="msg err" role="alert"></p>
+      </div>
+      <div class="dlg-foot">
+        <button type="button" id="del" class="btn btn-plain danger">Delete dish</button>
+        <div id="del-confirm" class="confirm" hidden>
+          <span>Delete this dish?</span>
+          <button type="button" id="del-yes" class="btn btn-outline danger">Delete</button>
+          <button type="button" id="del-no" class="btn btn-plain">Keep</button>
+        </div>
+        <span class="grow"></span>
+        <button type="button" id="cancel" class="btn btn-outline">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <datalist id="cats"></datalist>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="/menu.js"></script>
+  <script src="/nav.js"></script>
+</body>
+</html>

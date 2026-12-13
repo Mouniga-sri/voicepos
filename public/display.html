@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Counter screen · New Bill</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script>{ const t = new URLSearchParams(location.search).get('theme'); if (t === 'light' || t === 'dark') localStorage.setItem('voicepos.theme', t);
+    document.documentElement.dataset.theme = localStorage.getItem('voicepos.theme') || 'light'; }</script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/ops.css">
+</head>
+<body class="page-ops page-display">
+  <header class="header">
+    <div class="brand">
+      <img class="logo-img" src="/icons/icon-192.png" alt="" width="46" height="46">
+      <div>
+        <h1>Order status</h1>
+        <p id="rest"></p>
+      </div>
+    </div>
+    <div class="settings">
+      <button type="button" id="sound" class="theme-btn sound-btn" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span id="sound-label">Tap to turn on announcements</span></button>
+      <button type="button" id="theme-toggle" class="theme-btn" aria-label="Switch theme">
+        <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        <span id="theme-label">Dark</span>
+      </button>
+    </div>
+  </header>
+  <main class="board">
+    <section class="card prep"><h2>Preparing</h2><div class="nums" id="prep"></div></section>
+    <section class="card ready ready-card"><h2>Ready — please collect</h2><div class="nums" id="ready"></div>
+      <p class="board-hint">Scan the QR code on your bill to follow your order on your phone.</p></section>
+  </main>
+  <script type="module" src="/display.js"></script>
+</body>
+</html>

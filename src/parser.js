@@ -3,6 +3,7 @@
 // Every item it returns is a real menu id; anything else is reported as `unknown`.
 
 import { romanize, hasIndic } from './translit.js';
+import { FOOD_WORDS, DISH_NAMES, GENERIC } from './foodwords.js';
 import {
   NUMBERS, WEAK_NUMBERS, REMOVE, SET, ADD, MORE, CONJUNCTIONS, TOTAL, BILL, UNDO, YES, NO,
   PHRASES, STOPWORDS, ORDINALS, NEGATE, ORDER_WORDS, PARCEL,
@@ -46,6 +47,17 @@ export function phonetic(word) {
   }).join(' ');
 }
 
+// Words that mean the same food in different languages share one key: "காபி", "kaapi", "ಕಾಫಿ" and
+// "coffee" all become coffee's key, so "filter kaapi" matches "Filter Coffee" with no extra aliases.
+const CANON = new Map();
+for (const [word, others] of Object.entries(FOOD_WORDS)) {
+  const members = [word, ...others].map(phonetic);
+  const key = members.map((m) => CANON.get(m)).find(Boolean) || phonetic(word); // "chai" joins "tea"
+  for (const m of members) if (!CANON.has(m)) CANON.set(m, key);
+}
+const DICT_WORDS = new Set(Object.entries(FOOD_WORDS).flat(2).map((w) => normalize(w)));
+const canonKey = (word) => { const k = phonetic(word); return CANON.get(k) ?? k; };
+
 function levenshtein(a, b) {
   if (a === b) return 0;
   const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -67,27 +79,57 @@ const similarity = (a, b) => 1 - levenshtein(a, b) / Math.max(a.length, b.length
 
 export function buildIndex(menu) {
   const entries = [];
-  const byKey = new Map();
-  const add = (alias, target) => {
+  const byKey = new Map(), byCanon = new Map();
+  const add = (alias, target, auto = false) => {
     const words = normalize(alias).split(' ');
     // Speech engines often write a two-word dish as one word ("மெதுவடை", "meduvada", "masaladosa"),
     // so every multi-word alias is also indexed in its joined form.
-    if (words.length > 1) add(words.join(''), target);
+    // (Skip it when normalize splits it again, e.g. "chicken65" → "chicken 65", or it would loop.)
+    if (words.length > 1 && !normalize(words.join('')).includes(' ')) add(words.join(''), target, auto);
     const key = words.map(phonetic).join(' ');
-    const entry = { alias, words, key, size: words.length, target };
+    const ckey = words.map(canonKey).join(' ');
+    const entry = { alias, words, key, ckey, size: words.length, target, auto };
     entries.push(entry);
     if (!byKey.has(key)) byKey.set(key, entry);
+    if (!byCanon.has(ckey)) byCanon.set(ckey, entry);
   };
   for (const item of menu.items) {
     add(item.name, { type: 'item', id: item.id });
-    for (const a of item.aliases) add(a, { type: 'item', id: item.id });
+    for (const a of item.aliases || []) add(a, { type: 'item', id: item.id });
   }
   for (const g of menu.groups || []) {
-    for (const a of g.aliases) add(a, { type: 'group', options: g.options, alias: g.aliases[0] });
+    const target = g.options.length === 1 ? { type: 'item', id: g.options[0] } : { type: 'group', options: g.options, alias: g.aliases[0] };
+    for (const a of g.aliases) add(a, target);
   }
+  addAutomaticNames(menu, add);
   const maxSize = Math.max(...entries.map((e) => e.size));
   const items = new Map(menu.items.map((i) => [i.id, i]));
-  return { entries, byKey, maxSize, items };
+  const menuWords = new Set(entries.filter((e) => !e.auto).flatMap((e) => e.words.map(phonetic)));
+  return { entries, byKey, byCanon, maxSize, items, menuWords };
+}
+
+// Names the owner never has to type. Added after the menu's own names, so those always win.
+//  - Dishes known by a different word: "Curd Rice" → "mosaranna" (DISH_NAMES).
+//  - Short forms: one word of a longer name — "paniyaram" → Kuzhi Paniyaram, "coffee" → Filter Coffee.
+//    A word shared by several dishes ("rice": Curd Rice, Lemon Rice) asks which one.
+function addAutomaticNames(menu, add) {
+  const owners = new Map(); // word key → { word, ids }
+  for (const item of menu.items) {
+    for (const a of DISH_NAMES[normalize(item.name)] || []) add(a, { type: 'item', id: item.id }, true);
+    const words = normalize(item.name).split(' ');
+    if (words.length < 2) continue;
+    for (const w of new Set(words)) {
+      if (w.length < 4 || GENERIC.has(w) || isLexical(w) || /^\d+$/.test(w)) continue;
+      const k = canonKey(w);
+      if (!owners.has(k)) owners.set(k, { word: w, ids: new Set() });
+      owners.get(k).ids.add(item.id);
+    }
+  }
+  for (const { word, ids } of owners.values()) {
+    const opts = [...ids];
+    if (opts.length === 1) add(word, { type: 'item', id: opts[0] }, true);
+    else if (opts.length <= 5) add(word, { type: 'group', options: opts, alias: word }, true);
+  }
 }
 
 const isLexical = (t) =>
@@ -113,6 +155,17 @@ export function findMentions(tokens, index) {
   const taken = new Array(tokens.length).fill(false);
   const found = [];
   const keys = tokens.map(phonetic);
+  // Same-meaning key ("kaapi" → coffee), except for command words and words that are on the menu as they are.
+  const ckeys = tokens.map((t, k) => (isLexical(t) || index.menuWords.has(keys[k]) ? keys[k] : canonKey(t)));
+  // An automatic short name must start like the word that was said ("pizza" is not "bisi"),
+  // unless the word was a known translation ("kaapi" for coffee) or written in an Indian script.
+  const startsLike = (e, i) => {
+    if (!e.auto || e.size > 1) return true;
+    const t = tokens[i];
+    if (hasIndic(t) || DICT_WORDS.has(t)) return true;
+    const first = (w) => w[0].replace('c', 'k').replace('w', 'v');
+    return e.words.some((w) => !hasIndic(w) && first(w) === first(t));
+  };
 
   const claim = (i, n, target, score) => {
     found.push({ start: i, end: i + n, target, score, heard: tokens.slice(i, i + n).join(' ') });
@@ -124,14 +177,17 @@ export function findMentions(tokens, index) {
   // exact sound-alike match → match with a grammatical suffix → fuzzy (accents, mis-hearing).
   for (let n = index.maxSize; n >= 1; n--) {
     for (let i = 0; i + n <= tokens.length; i++) {
-      const entry = free(i, n) && index.byKey.get(keys.slice(i, i + n).join(' '));
-      if (entry) claim(i, n, entry.target, 1);
+      if (!free(i, n)) continue;
+      const entry = index.byKey.get(keys.slice(i, i + n).join(' '));
+      if (entry && startsLike(entry, i)) { claim(i, n, entry.target, 1); continue; }
+      const same = index.byCanon.get(ckeys.slice(i, i + n).join(' ')); // "thayir sadam" → Curd Rice
+      if (same && startsLike(same, i)) claim(i, n, same.target, 1);
     }
     for (let i = 0; i + n <= tokens.length; i++) {
       if (!free(i, n)) continue;
       const entry = index.entries.find((e) => e.size === n &&
         e.words.every((w, k) => (k < n - 1 ? phonetic(w) === keys[i + k] : stripSuffix(tokens[i + k], w))));
-      if (entry) claim(i, n, entry.target, 0.97);
+      if (entry && startsLike(entry, i)) claim(i, n, entry.target, 0.97);
     }
     if (n > 3) continue;
     for (let i = 0; i + n <= tokens.length; i++) {
@@ -143,9 +199,13 @@ export function findMentions(tokens, index) {
       for (const e of index.entries) {
         if (e.size !== n) continue;
         const s = similarity(key, e.key);
-        if (!best || s > best.score) best = { entry: e, score: s };
+        if (!best || s > best.score || (s === best.score && best.entry.auto && !e.auto)) best = { entry: e, score: s };
       }
-      if (best && best.score >= POSSIBLE && (key.length > 4 || best.score >= CERTAIN)) claim(i, n, best.entry.target, best.score);
+      // Automatic names only count when they are clearly what was said, never as a loose guess.
+      const need = best?.entry.auto ? CERTAIN : POSSIBLE;
+      if (best && best.score >= need && (key.length > 4 || best.score >= CERTAIN) && (n > 1 || startsLike(best.entry, i))) {
+        claim(i, n, best.entry.target, best.score);
+      }
     }
   }
   return found.sort((a, b) => a.start - b.start);

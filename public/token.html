@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your order · New Bill</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script>{ const t = new URLSearchParams(location.search).get('theme'); if (t === 'light' || t === 'dark') localStorage.setItem('voicepos.theme', t);
+    document.documentElement.dataset.theme = localStorage.getItem('voicepos.theme') || 'light'; }</script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/ops.css">
+</head>
+<body class="page-ops page-token">
+  <main class="card tk" id="tk" aria-live="polite">
+    <p class="tk-rest">Loading your order…</p>
+  </main>
+  <script type="module" src="/token.js"></script>
+</body>
+</html>

@@ -27,6 +27,15 @@ export class OrderSession {
     this.pending = null;
     this.lastItemId = null;
     this.bill = null;
+    this.keepToken = null; // token of a cancelled bill, reused when the order is billed again
+  }
+
+  // The owner edited the menu: drop items that no longer exist (prices update on their own).
+  syncMenu() {
+    const gone = [...this.cart.keys()].filter((id) => !this.index.items.has(id));
+    for (const id of gone) { this.cart.delete(id); this.parcel.delete(id); }
+    if (gone.length) { this.history = []; if (gone.includes(this.lastItemId)) this.lastItemId = null; }
+    this.pending = null; // an open question may name an item that changed
   }
 
   name(id) { return this.index.items.get(id).name; }
@@ -34,8 +43,16 @@ export class OrderSession {
 
   // ---------------------------------------------------------------------------------- public
 
-  handle(text) {
-    const p = parse(text, this.index);
+  // What the LLM needs to know about this order (see llm.js).
+  context() { return { cart: this.cart, lastItemId: this.lastItemId, pending: this.pending }; }
+
+  // `understood` comes from the LLM (llm.js); without it the built-in matcher reads the text.
+  handle(text, understood = null) {
+    const p = understood || parse(text, this.index);
+    if (understood) { // the menu may have been edited while the LLM was answering
+      const ok = (id) => this.index.items.has(id);
+      p.ops = p.ops.filter((o) => o.target.type === 'last' || (o.target.type === 'item' ? ok(o.target.id) : o.target.options.every(ok)));
+    }
     if (!p.tokens.length) return this.respond(["I didn't catch that. Please say the order again."]);
 
     if (this.pending) {
@@ -96,8 +113,19 @@ export class OrderSession {
 
   generateBill() {
     if (!this.cart.size) return { text: 'There is nothing to bill yet.' };
-    if (!this.bill) this.bill = this.store.create(this.lines(), this.menu.restaurant);
-    return { text: `Bill number ${this.bill.billNo} is ready. Grand total is ${rupees(this.bill.totals.grandTotal)} including GST.` };
+    if (!this.bill) {
+      this.bill = this.store.create(this.lines(), this.menu.restaurant, { token: this.keepToken });
+      this.keepToken = null;
+    }
+    return { text: `${this.bill.token ? `Token ${this.bill.token}. ` : ''}Bill number ${this.bill.billNo} is ready. Grand total is ${rupees(this.bill.totals.grandTotal)} including GST.` };
+  }
+
+  // The customer paid (by voice: "UPI aachu", "cash"; or the Paid buttons). null undoes a wrong tap.
+  pay(mode) {
+    if (!this.bill) return { text: 'Please generate the bill first.' };
+    this.bill = this.store.setPayment(this.bill.billNo, mode);
+    const total = rupees(this.bill.totals.grandTotal);
+    return { text: mode === 'upi' ? `Paid ${total} by UPI. Thank you!` : mode === 'cash' ? `Paid ${total} in cash. Thank you!` : 'Marked as not paid.' };
   }
 
   // Void the generated bill but keep the order open so it can be corrected and billed again.
@@ -110,6 +138,7 @@ export class OrderSession {
     }
     const no = this.bill.billNo;
     this.store.void(no);
+    this.keepToken = this.bill.token;
     this.bill = null;
     return `Bill number ${no} is cancelled. The order is still open — you can change it or generate the bill again.`;
   }
@@ -305,7 +334,14 @@ export class OrderSession {
         ? `The order has ${joinList(this.lines().map((l) => this.qtyName(l.qty, l.id)))}.`
         : 'The order is empty.');
     }
-    if (intents.includes('bill')) {
+    const pay = intents.includes('paidUpi') ? 'upi' : intents.includes('paidCash') ? 'cash' : null;
+    if (pay) {
+      if (!this.cart.size) lines.push('There is nothing to bill yet.');
+      else {
+        if (!this.bill) lines.push(this.generateBill().text);
+        lines.push(this.pay(pay).text);
+      }
+    } else if (intents.includes('bill')) {
       lines.push(this.generateBill().text);
     } else if (intents.includes('total')) {
       lines.push(this.cart.size
@@ -314,7 +350,7 @@ export class OrderSession {
     } else if (changes.length) {
       lines.push(`Your total is ${rupees(t.subtotal)}.`);
     }
-    if (!changes.length && !notes.length && !intents.some((i) => ['read', 'bill', 'total', 'dineIn'].includes(i))) {
+    if (!changes.length && !notes.length && !intents.some((i) => ['read', 'bill', 'total', 'dineIn', 'paidUpi', 'paidCash'].includes(i))) {
       lines.push(intents.includes('yes')
         ? "I'm listening. Please tell me the order."
         : "Sorry, I couldn't find a menu item in that. Please repeat, or tap the item on the menu.");

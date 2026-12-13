@@ -98,6 +98,10 @@ export const PHRASES = {
     "what's in the order", 'what did i order', 'current order'],
   undo: ['go back', 'undo that', 'undo last'],
   parcelWord: ['take away', 'to go', 'take home'],
+  paidUpi: ['upi', 'gpay', 'g pay', 'google pay', 'phonepe', 'phone pe', 'paytm', 'scan pannitaanga', 'scan pannitanga',
+    'scan ho gaya', 'scan aaytu', 'online payment', 'paid online', 'यूपीआई', 'யுபிஐ', 'ಯುಪಿಐ', 'ஜிபே', 'ಜಿಪೇ', 'जीपे'],
+  paidCash: ['cash', 'paid cash', 'paid in cash', 'cash payment', 'cash kuduthaanga', 'cash diya', 'cash aachu',
+    'kaash', 'नकद', 'कैश', 'கேஷ்', 'ಕ್ಯಾಶ್'],
   dineIn: ['dine in', 'eat here', 'not parcel', 'no parcel', 'remove parcel', 'cancel parcel', 'parcel venda', 'parcel beda', 'parcel nahi', 'parcel vendam'],
 };
 

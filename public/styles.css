@@ -1,4 +1,4 @@
-/* VoicePOS — simple, clean, light & dark */
+/* New Bill — simple, clean, light & dark */
 :root, [data-theme="light"] {
   --bg: #fbf9f5;            /* ivory */
   --card: #ffffff;
@@ -192,6 +192,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   background: linear-gradient(160deg, #fdba74, #fb923c 55%, #f97316);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 6px 14px -6px rgba(249,115,22,0.55);
 }
+.logo-img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(249,115,22,0.25)); }
 .logo .ico { width: 26px; height: 26px; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.2)); }
 /* icons: stroked outlines with optional filled parts */
 .ico .fill { fill: currentColor; stroke: none; }
@@ -401,18 +402,23 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 
 /* ── print: receipt only ── */
+/* At print time app.js copies the receipt into #print-area (a direct child of <body>) and everything
+   else is removed from the layout (display: none, not just hidden), so the receipt prints alone on one page. */
+#print-area { display: none; }
 @media print {
-  [data-theme] { --card: #fff; --text: #000; --muted: #444; --line-strong: #999; }
-  body { display: block; padding: 0; height: auto; background: #fff; }
-  body * { visibility: hidden; }
-  .receipt, .receipt * { visibility: visible; }
-  .receipt { position: absolute; top: 0; left: 0; width: 80mm; border: 0; overflow: visible; }
+  @page { margin: 6mm; }
+  body.page-bill { --card: #fff; --text: #000; --muted: #444; --line: #bbb; --line-strong: #999;
+    display: block !important; padding: 0 !important; height: auto !important; overflow: visible !important; background: #fff !important; }
+  body.page-bill > *:not(#print-area) { display: none !important; }
+  body.page-bill #print-area { display: block; }
+  #print-area .receipt { position: static; width: 80mm; max-height: none; border: 0; box-shadow: none; overflow: visible; padding: 0; margin: 0; }
 }
 
 /* header: every control the same height on one line */
 .settings { align-items: center; }
 .settings .theme-btn { height: 40px; transform: none; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.6); border: 1px solid var(--line-strong) !important; }
 .settings .theme-btn:active { transform: none; }
+.menu-link { text-decoration: none; color: var(--text); }
 .switch { height: 40px; }
 
 /* order box: a short orange light travels around the outline while the order has items */
@@ -429,3 +435,64 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 }
 @keyframes edge-run { to { --edge-angle: 360deg; } }
 @media (prefers-reduced-motion: reduce) { .order.has-items::after { animation: none; } }
+
+/* ── left-side tabs (nav.js) ── */
+.side-nav {
+  position: fixed; left: 0; top: 0; bottom: 0; width: 84px; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 8px 16px;
+  background: var(--card); border-right: 1px solid var(--line);
+}
+.side-nav a {
+  width: 68px; padding: 10px 0 8px; border-radius: 14px; display: grid; justify-items: center; gap: 5px;
+  text-decoration: none; color: var(--muted); font-size: 12px; font-weight: 600; transition: background 0.15s, color 0.15s;
+}
+.side-nav a[hidden] { display: none; }
+.side-nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.side-nav a:hover { background: var(--soft); color: var(--text); }
+.side-nav a[aria-current="page"] { background: var(--primary-soft); color: var(--primary); }
+.side-nav a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+body.has-nav { padding-left: 104px !important; }
+@media (max-width: 640px) {
+  .side-nav { top: auto; right: 0; width: auto; height: 64px; flex-direction: row; justify-content: space-around; padding: 6px 8px;
+    border-right: 0; border-top: 1px solid var(--line); }
+  .side-nav a { width: auto; flex: 1; padding: 6px 0; }
+  body.has-nav { padding-left: 12px !important; padding-bottom: 84px !important; }
+}
+@media print { .side-nav { display: none !important; } body.has-nav { padding-left: 0 !important; } }
+
+/* language: round one-letter buttons */
+.lang-pick { gap: 6px; }
+.lang-pick[hidden] { display: none; }
+.lang-dot {
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--card);
+  display: grid; place-items: center; padding: 0; font-size: 16px; font-weight: 700; line-height: 1; color: var(--muted);
+  font-family: "Noto Sans Tamil", "Noto Sans Kannada", "Noto Sans Devanagari", inherit; transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.lang-dot:hover { border-color: var(--primary); color: var(--text); }
+.lang-dot[aria-checked="true"] { background: var(--primary); border-color: var(--primary); color: #fff; box-shadow: 0 4px 10px -4px rgba(249, 115, 22, 0.6); }
+.lang-dot:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.reply[hidden] { display: none; }
+
+.side-nav .nav-logo { width: auto; padding: 0; margin-bottom: 22px; border-radius: 14px; }
+.side-nav .nav-logo:hover { background: none; }
+.side-nav .nav-logo img { width: 52px; height: 52px; display: block; }
+body.has-nav .brand .logo-img { display: none; }
+@media (max-width: 640px) {
+  .side-nav .nav-logo { display: none; }
+  body.has-nav .brand .logo-img { display: block; }
+}
+
+/* Listening: orange → red (instead of pink) */
+.voice .mic[aria-pressed="true"] {
+  background: linear-gradient(160deg, #fb923c 0%, #f97316 30%, #ef4444 70%, #dc2626 100%); color: #fff;
+  box-shadow: inset 0 3px 2px rgba(255, 255, 255, 0.55), inset 0 -8px 14px rgba(150, 30, 10, 0.35), 0 4px 12px -2px rgba(234, 88, 12, 0.5);
+}
+.mic[aria-pressed="true"]::before { border-color: #f97316; }
+.mic[aria-pressed="true"] + .mic-label { color: #ea580c; }
+
+/* billing menu tile with a dish photo (added on the Menu page): small square photo on the left, same tile size */
+.item.has-photo { grid-template-columns: 54px minmax(0, 1fr); column-gap: 10px; align-content: center; }
+.item-photo { grid-row: 1 / span 2; width: 54px; height: 54px; border-radius: 10px; object-fit: cover; align-self: center; background: var(--soft); }
+.item.has-photo .item-name { padding-right: 20px; }
+.item.has-photo .item-price { padding-left: 18px; }

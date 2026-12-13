@@ -1,14 +1,17 @@
-# VoicePOS 🎙️ — billing by conversation, in the cashier's own language
+# New Bill 🎙️ — billing by conversation, in the cashier's own language
 
-VoicePOS is a voice-first billing assistant for Indian restaurants, tiffin centres and small hotels.
+New Bill is a voice-first billing assistant for Indian restaurants, tiffin centres and small hotels.
 The cashier just **says** the order — in English, Tamil, Kannada, Hindi, or a mix of them — and
-VoicePOS builds the cart, handles changes, answers "what's the total?" and prints a GST bill.
+New Bill builds the cart, handles changes, answers "what's the total?" and prints a GST bill.
 
 > “Two masala dosa, three idli and one filter coffee.”
 > → *“Added two masala dosa, three idli and one filter coffee. Your total is ₹220.”*
 
-Speech-to-text is done by **[Wispr Flow](https://wisprflow.ai)**. Order understanding and billing are
-deterministic backend code: the menu is the only source of items and prices, so nothing is ever invented.
+Speech-to-text is done by **[Wispr Flow](https://wisprflow.ai)**. The words are then understood by an
+**LLM** (via [OpenRouter](https://openrouter.ai), default `nvidia/nemotron-3.5-super-vl:free`), which gets the
+menu and the current order and returns only menu ids and actions. Prices, GST and totals are backend code,
+and every id the LLM returns is checked against the menu, so nothing is ever invented. Without a key or
+internet, a built-in matcher takes over, so billing never stops.
 
 ---
 
@@ -35,6 +38,32 @@ intimidating for them.
   guessing — *"Did you say two masala dosa or two plain dosa?"* — and shows tap-to-answer chips.
   Dishes not on the menu are reported, never added. The recognised text is always shown and editable.
 - **Manual fallback.** Tap items on the menu grid or use the +/− steppers at any time.
+- **Change the menu by voice.** On the **Menu** page (`/menu`) the owner just says the change:
+  *"add pongal 50"*, *"idli price 25"*, *"remove samosa"*, *"add chicken 65 for 150"*,
+  *"rename vada to medu vada"* — several in one sentence. Each change is shown (✓ Idli price ₹20 → ₹22)
+  with one-tap **Undo**. Tap the image-plus square on a dish to add a **photo** (shrunk to a small JPEG in the
+  browser, saved in `data/images/`); tap the photo to change it, or tap the red × on it (or Remove in the edit dialog) to remove it. Dishes with a photo show it on the Billing menu tiles too. The page itself is just the dish list: tap a price to change it, add a dish in one
+  line (name + price). The owner types only the English dish name: New Bill works out the Tamil, Kannada and
+  Hindi forms itself (*thayir sadam* / *mosaranna* / *dahi chawal* for Curd Rice). Open orders update at once.
+- **Left-side tabs** on every main page: Billing · Menu · Sales · Settings (plus Kitchen when tokens are on);
+  a bottom tab bar on phones.
+- **Settings** (`/settings`): restaurant name, address, GSTIN, GST rate, parcel charge, UPI ID, tokens on/off.
+- **Pay by UPI, confirm by voice.** With the owner's UPI ID set in Settings, the bill screen shows a
+  UPI QR code with the exact amount: the customer scans it in GPay / PhonePe / Paytm and the amount is
+  already filled in. The cashier says *"UPI"*, *"gpay pannitaanga"* or *"cash"* (or taps) and the bill is
+  marked paid — saying it before billing makes the bill and marks it paid in one go.
+  The **printed receipt** (one page) carries the same UPI QR — on screen it's shown once, in the pay panel ("Scan to pay ₹168.00"), so a parcel or table customer can
+  pay from the paper bill; once paid, the receipt shows a **PAID · UPI / CASH** stamp instead.
+- **Optional tokens with a QR code** (off by default; turn on *Tokens & kitchen screen* in Settings for busy
+  counters with a separate kitchen). Every bill gets a token number (1, 2, 3… each day). The receipt has a QR
+  code: the customer scans it and sees *Preparing → Ready → Collected* live on their phone.
+- **Kitchen display** (`/kitchen`). New tokens appear with their items and parcel tags, oldest first,
+  turning amber after 10 minutes and red after 15. The cook taps **Ready**, then **Collected** (with undo),
+  and can turn on a chime for new orders. A customer-facing **counter screen** (`/display`) shows
+  *Preparing* and *Ready — please collect* tokens and can announce "Token 12 is ready" out loud.
+- **Day sales summary** (`/summary`). Total sales with a green ▲ / red ▼ against yesterday (by the same time of day), bills, kitchen time (only when tokens are on), sales by hour,
+  top dishes, how customers paid (UPI / cash, and the cash that should be in the drawer), parcel vs
+  dine-in and GST collected (CGST/SGST), for today or any past day, printable.
 - **Accurate GST bill.** Backend maths in paise: subtotal, CGST 2.5% + SGST 2.5%, round-off,
   bill number, printable 80 mm receipt.
 
@@ -47,50 +76,64 @@ intimidating for them.
 - **Fewer errors, proper GST bills:** the read-back confirmation and backend calculation cut
   wrong bills and lost revenue, and help small outlets issue compliant invoices.
 - **Low cost to adopt:** runs in a browser on the counter laptop; no special hardware, no per-order
-  AI cost, and the menu is a simple editable file.
+  AI cost beyond a few paise per order (or free with a free model), and the menu is a simple editable file.
 
 ---
 
 ## Run it
 
-With Docker (no keys, no `.env` needed):
+With Docker (starts without a key; then the built-in matcher understands orders):
 
 ```bash
+cp .env.example .env        # optional: paste your OpenRouter key into .env for LLM understanding
 docker compose up --build   # → http://localhost:3000
 ```
+
+The server prints which one it uses: `Order understanding: <model> via OpenRouter` or `built-in matcher`.
+To change model, edit `OPENROUTER_MODEL` in `.env` (e.g. `google/gemini-3.1-flash-lite` for steady ~1 s
+replies on a paid account) and restart.
 
 Or with Node.js 18+ directly. No `npm install`, zero dependencies.
 
 ```bash
 npm start          # → http://localhost:4310
-npm test           # 27 conversation tests (spec examples, mixed languages, parcel, edge cases)
+npm test           # 54 tests: conversations, menu editing (incl. by voice), phone mic, LLM understanding (fake replies), payments, tokens, kitchen, sales summary, QR
 ```
 
-### Speech input options
+### Speech input — no switch needed
 
-Pick one under **Speech input** in the header:
+- **Tap the big mic** → the browser's own speech recognition (Chrome / Edge). Pick the language with the round
+  letters in the header: **E** English · **த** Tamil · **ಕ** Kannada · **ह** Hindi.
+- **Hold the Wispr Flow key (fn)** at any time → Wispr Flow types the order into the **You said** box and New Bill
+  sends it automatically. Wispr Flow handles mixed languages in one sentence. If the browser mic was also on,
+  it switches off, so the same sentence is never added twice.
+- **Phone mic** → see below.
 
-| Option | Speech-to-text | Needs |
-|---|---|---|
-| **Wispr Flow** (default) | Wispr Flow desktop app | Wispr Flow installed |
-| **Browser mic** | Chrome / Edge built-in recognition, one language at a time | Chrome or Edge |
+Text typed by hand is not auto-sent — fix it and press **Enter** (the **×** clears the box). That's how the
+cashier corrects a mis-heard phrase. Keep talking to make changes; say **"generate bill"** to finish, then
+**"new order"**.
 
-If Wispr Flow doesn't respond after you tap the mic, VoicePOS offers to switch to the browser mic.
+### Phone as the mic (for noisy counters)
 
-### Using Wispr Flow as the speech input
+A phone held close to the mouth hears the cashier, not the counter. On the billing screen tap **Connect phone**
+and scan the QR code: the phone shows a big mic, the language letters (E · த · ಕ · ह), the order and its total,
+plus Bill / Paid · UPI / Paid · Cash / Next order. Whatever is said on the phone appears on the billing screen at
+once, and the billing screen speaks the reply (turn this off in **Settings → This computer → Voice reply**).
 
-1. Install and sign in to Wispr Flow, and enable the languages you speak (English, Tamil, Kannada, Hindi).
-2. Open VoicePOS (http://localhost:3000 with Docker, or http://localhost:4310 with `npm start`) and tap the big mic.
-   VoicePOS says *"I'm listening. Please tell me the order."* and starts Wispr Flow's hands-free mode
-   (via the `wispr-flow://start-hands-free` link; the first time, Chrome asks to open Wispr Flow — allow it).
-   You can also just hold the Wispr Flow key (default **fn**).
-3. Speak the order, then tap the mic again (or release fn). Wispr Flow types the transcript into the
-   **You said** box and VoicePOS processes it automatically.
-4. Keep talking to make changes. Say **"generate bill"** to finish, then **"new order"**.
+Phones only allow the microphone on **https** pages. Easiest: **ngrok** — run `ngrok http 4310` next to the
+app; New Bill finds the https link by itself and puts it in the QR code (on ngrok's free plan the phone shows a
+one-time notice page: tap **Visit Site**). Or use the free Cloudflare link:
 
-Text typed by hand is not auto-sent — fix it and press **Enter** (the **×** clears the box). That's how
-the cashier corrects a mis-heard phrase. If Wispr Flow isn't installed, VoicePOS offers to switch to the
-**Browser mic** (Chrome/Edge speech recognition; pick English, Tamil, Kannada or Hindi).
+```bash
+brew install cloudflared   # once
+npm run phone              # starts New Bill (if needed) + a Cloudflare quick tunnel; Ctrl+C to stop
+```
+
+Through either link **only the phone-mic page and the customer token page** can be opened — billing, menu,
+settings and sales stay on this computer and the local Wi-Fi. Each QR code carries its own secret key.
+Without the https link the phone page still works for typing (including the phone keyboard's own mic button).
+With Docker, run `cloudflared tunnel --url http://localhost:3000` on the host and set `PUBLIC_URL` to the
+https address it prints.
 
 ### Things to say
 
@@ -114,6 +157,9 @@ the cashier corrects a mis-heard phrase. If Wispr Flow isn't installed, VoicePOS
                                                         │
           ┌─────────────────────────────────────────────┘
           ▼
+   llm.js      menu + current order + open question + words ──▶ OpenRouter LLM ──▶ JSON actions
+               (ids checked against the menu, quantities 1–99, several possible dishes → always ask)
+               no key / timeout (8 s) / error ──▶ built-in matcher below
    parser.js   normalise → romanise Tamil/Kannada/Hindi script (translit.js) → find menu mentions
                (exact alias → suffix-tolerant → fuzzy sound-alike, also dishes written as one word)
                → numbers in 4 languages → clauses → intents (add / set / remove / total / bill / undo)
@@ -130,25 +176,39 @@ the cashier corrects a mis-heard phrase. If Wispr Flow isn't installed, VoicePOS
 |---|---|
 | `data/menu.json` | 26 sample menu items with prices and aliases (romanised + Tamil/Kannada/Devanagari script) and ambiguous groups (dosa → masala/plain, biryani → veg/chicken) |
 | `src/lexicon.js` | Number, command, yes/no and filler words in English, Hindi, Tamil, Kannada |
-| `src/parser.js` | Utterance → structured operations; never produces an item that isn't on the menu |
+| `src/llm.js` | LLM order understanding via OpenRouter: prompt, JSON schema, checks every id and quantity, falls back on any error |
+| `src/parser.js` | Built-in matcher (used without a key or internet): utterance → structured operations; never produces an item that isn't on the menu |
 | `src/translit.js` | Romanises Tamil, Kannada and Devanagari so every spelling of a dish matches by sound |
+| `src/foodwords.js` | Built-in food words in Tamil, Kannada, Hindi (curd → thayir / mosaru / dahi …) so owners don't type them |
 | `src/session.js` | Conversation state, cart, parcel, clarifying questions, undo, replies |
 | `src/billing.js` | GST calculation and bill storage |
+| `src/menuStore.js` | Menu editing: validation, saving `data/menu.json`, updating open orders |
+| `src/menuVoice.js` | Menu changes by voice: LLM (or built-in patterns offline) → add / price / remove / rename / veg / category, with undo |
+| `public/menu.html` | Menu page (`/menu`): dish list, inline prices, one-line add, voice changes |
+| `public/phone.html` | Phone mic page (`/phone?k=…`), paired to one billing screen by QR code |
+| `scripts/phone-tunnel.sh` | `npm run phone`: free Cloudflare https link for the phone mic |
+| `public/nav.js` | Left-side tabs shared by the main pages |
+| `public/settings.html` | Restaurant & bill settings (`/settings`) |
+| `public/kitchen.html`, `display.html` | Kitchen display (`/kitchen`) and customer-facing counter screen (`/display`) |
+| `public/token.html` | Customer's live token status page, opened from the QR code on the bill (`/t?k=…`) |
+| `public/summary.html` | Day sales summary (`/summary`) |
+| `public/qr.js` | Dependency-free QR code generator (works offline) |
+| `src/summary.js` | Day sales figures from the saved bills |
 | `server.js` | Zero-dependency HTTP server and JSON API |
 | `public/` | Cashier UI (vanilla HTML/CSS/JS) |
 | `test/` | Conversation tests (`node --test`) |
 | `Dockerfile`, `docker-compose.yml` | One-command start on port 3000 |
-| `.env.example` | Optional `PORT`; no keys or `.env` needed |
+| `.env.example` | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `LLM_TIMEOUT_MS`, `PORT` — all optional; copy to `.env` (never committed) |
 
-To use your own menu, edit `data/menu.json`: add an item with `name`, `price`, `category` and the
-`aliases` your staff actually say.
+To use your own menu, open **Menu** (http://localhost:3000/menu) and add your dishes — by typing or just saying "add pongal 50". Changes are saved to `data/menu.json` (kept in a Docker volume, so they survive
+rebuilds). **Reset to sample menu** restores the demo menu from `data/menu.sample.json`.
 
 ---
 
 ## How we used Wispr Flow to build
 
 <!-- Edit this into your own words before submitting. -->
-- **Inside the product:** Wispr Flow is VoicePOS's speech-to-text layer. It handles accents,
+- **Inside the product:** Wispr Flow is New Bill's speech-to-text layer. It handles accents,
   speaking speed and code-mixed Indian-language speech, and types into the order box, which the
   app listens to.
 - **While building:** the requirements, the planning conversation and the instructions to our

@@ -64,12 +64,26 @@ export function romanize(text) {
       const next = chars[i + 1];
       if (viramas.has(next)) i++;
       else if (sign.has(next)) { out += sign.get(next); i++; }
-      else out += 'a';
+      else out += /[ऀ-ॿ]/.test(c) ? SCHWA : 'a'; // Hindi often drops this "a" (see below)
     } else if (vowel.has(c)) out += vowel.get(c);
     else if (sign.has(c)) out += sign.get(c);
     else if (mark.has(c)) out += mark.get(c);
     else if (viramas.has(c)) continue;
     else out += c;
   }
-  return out;
+  return out.includes(SCHWA) ? dropSchwa(out) : out;
+}
+
+// Hindi is written with an "a" after every consonant but often not spoken: इडली is "idli", not "idali";
+// चिकन is "chikan", not "chikana". Drop it at the end of a word and between a vowel and a consonant
+// that has its own vowel (the usual Hindi schwa-deletion rule); keep it everywhere else.
+const SCHWA = '\u0001';
+const V = `aeiou${SCHWA}`;
+function dropSchwa(s) {
+  return s.split(/(\s+)/).map((w) => {
+    if (!w.includes(SCHWA)) return w;
+    w = w.replace(new RegExp(`(?<=[${V}][^${V}]+)${SCHWA}(?=[^${V}]+[aeiou])`, 'g'), '');
+    w = w.replace(new RegExp(`(?<=[${V}][^${V}]*)${SCHWA}$`), '');
+    return w.replaceAll(SCHWA, 'a');
+  }).join('');
 }

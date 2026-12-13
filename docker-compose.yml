@@ -3,4 +3,15 @@ services:
     build: .
     ports:
       - "3000:4310"   # open http://localhost:3000
+    volumes:
+      - voicepos-data:/app/data   # keeps menu edits and bills when the container is rebuilt
+    environment:
+      - APP_TZ=Asia/Kolkata   # days and hours in the sales summary
+      # - PUBLIC_URL=http://192.168.1.50:3000   # address phones use for the token QR code (set to this laptop's Wi-Fi IP)
+    env_file:
+      - path: .env          # optional: OpenRouter key for LLM order understanding
+        required: false
     restart: unless-stopped
+
+volumes:
+  voicepos-data:

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f97316">
+  <title>Phone mic · New Bill</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('voicepos.theme') || 'light';</script>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/phone.css">
+</head>
+<body class="page-phone">
+  <header class="ph-head">
+    <img src="/icons/icon-192.png" alt="" width="40" height="40">
+    <div><h1>Phone mic</h1><p id="rest">Connecting…</p></div>
+    <span id="link" class="ph-link">●</span>
+  </header>
+
+  <main class="ph-main">
+    <section class="ph-mic-card card">
+      <div class="lang-pick ph-langs" role="radiogroup" aria-label="Speaking language">
+        <button type="button" class="lang-dot" data-lang="en-IN" aria-label="English">E</button>
+        <button type="button" class="lang-dot" data-lang="ta-IN" aria-label="Tamil">த</button>
+        <button type="button" class="lang-dot" data-lang="kn-IN" aria-label="Kannada">ಕ</button>
+        <button type="button" class="lang-dot" data-lang="hi-IN" aria-label="Hindi">ह</button>
+      </div>
+      <button type="button" id="mic" class="ph-mic" aria-pressed="false" aria-label="Tap to speak">
+        <svg viewBox="0 0 24 24"><rect class="fill" x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4M8.5 21h7"/></svg>
+      </button>
+      <p id="mic-label" class="ph-mic-label">Tap and say the order</p>
+      <p id="live" class="ph-live" aria-live="polite"></p>
+      <form id="say-form" class="ph-say" autocomplete="off">
+        <input id="say" placeholder="Or type — “two masala dosa, one filter coffee”" maxlength="300" enterkeyhint="send">
+        <button type="submit" class="btn btn-primary">Send</button>
+      </form>
+      <p id="note" class="ph-note" hidden></p>
+      <p id="reply" class="ph-reply" aria-live="polite"></p>
+      <div id="choices" class="ph-choices" hidden></div>
+    </section>
+
+    <section class="card ph-order">
+      <div class="ph-order-head"><h2>Order</h2><span id="count" class="ph-count">0 items</span></div>
+      <ul id="items" class="ph-items"></ul>
+      <div class="ph-total"><span>Total <small>(incl. GST)</small></span><b id="total">₹0</b></div>
+      <div id="actions" class="ph-actions"></div>
+    </section>
+  </main>
+  <script type="module" src="/phone.js"></script>
+</body>
+</html>
